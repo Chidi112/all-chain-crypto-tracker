@@ -1,0 +1,127 @@
+{
+  "capabilities": {
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge \u2014 on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9YaxLtenvRygAvGQj4",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3jrcJeoWrE1jjTyNvc4b6oHCfQAVsxBB3h9mL4Qm8Sctm463Fu"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3jrcJeoWrE1jjTyNvc4b6oHCfQAVsxBB3h9mL4Qm8Sctm463Fu",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9YaxLtenvRygAvGQj4",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ],
+    "pushNotifications": true,
+    "stateTransitionHistory": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "text"
+  ],
+  "defaultOutputModes": [
+    "text"
+  ],
+  "description": "A Telegram bot that tracks crypto wallets across multiple networks and alerts you when money moves. Watch any Stellar or BNB Chain wallet, get a Telegram alert within about a minute of a new transaction, and look up a wallet's transaction history for the last 7 days, the last N days, or between two dates. Built for the Concordium Trusted Agents Hackathon (Encode Club) \u2014 entry: Make your Agents Accountable with Concordium.",
+  "name": "All-Chain Crypto Tracker",
+  "protocolVersion": "0.3.0",
+  "provider": {
+    "name": "Charles Ezeh",
+    "url": "https://t.me/AllChainTrackerBot"
+  },
+  "registrations": [
+    {
+      "agentId": 1529,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ],
+  "security": [],
+  "securitySchemes": {},
+  "skills": [
+    {
+      "description": "Watch a crypto wallet for new transactions. The network is auto-detected from the address format: Stellar addresses start with G (56 characters), BNB Chain addresses start with 0x (42 characters). Use the Telegram command /track <address>.",
+      "examples": [
+        "/track GXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+        "/track 0x0000000000000000000000000000000000000000"
+      ],
+      "id": "track-wallet",
+      "name": "Track a wallet",
+      "tags": [
+        "tracking",
+        "stellar",
+        "bnb-chain",
+        "wallet"
+      ]
+    },
+    {
+      "description": "Background polling every 60 seconds checks each tracked wallet for new transactions and sends a Telegram alert with amount, asset, from/to (shortened), network, time, and an explorer link (stellar.expert for Stellar, bscscan.com for BNB Chain). The first poll for a wallet seeds the seen list silently so no old transactions are re-sent.",
+      "examples": [
+        "New Stellar transaction: 1.0 XLM from G...ABC to G...XYZ"
+      ],
+      "id": "transaction-alerts",
+      "name": "Transaction alerts",
+      "tags": [
+        "alerts",
+        "notifications",
+        "transactions"
+      ]
+    },
+    {
+      "description": "Look up a wallet's transactions: /history <address> for the last 7 days, /history <address> <days> for the last N days (1-365), or /history <address> <start YYYY-MM-DD> <end YYYY-MM-DD> for transactions between two dates. Up to 20 transactions are shown per reply.",
+      "examples": [
+        "/history 0x0000000000000000000000000000000000000000",
+        "/history 0x0000000000000000000000000000000000000000 30",
+        "/history 0x0000000000000000000000000000000000000000 2026-11-01 2026-11-23"
+      ],
+      "id": "transaction-history",
+      "name": "Transaction history",
+      "tags": [
+        "history",
+        "transactions",
+        "date-range"
+      ]
+    },
+    {
+      "description": "Stop watching a wallet with /untrack <address>, or list all wallets being watched with /list.",
+      "examples": [
+        "/untrack 0x0000000000000000000000000000000000000000",
+        "/list"
+      ],
+      "id": "manage-watched-wallets",
+      "name": "Manage watched wallets",
+      "tags": [
+        "manage",
+        "wallets"
+      ]
+    },
+    {
+      "description": "Every alert sent and every command used is recorded in a local SQLite audit_log table with timestamps \u2014 the seed of the Concordium on-chain audit trail (to be anchored on chain as registered-data hashes).",
+      "examples": [
+        "alert: stellar <tx hash> 1.0 XLM",
+        "command: /track <address>"
+      ],
+      "id": "audit-log",
+      "name": "Audit log",
+      "tags": [
+        "audit",
+        "accountability",
+        "logging"
+      ]
+    }
+  ],
+  "url": "https://t.me/AllChainTrackerBot",
+  "version": "1.0.0"
+}
