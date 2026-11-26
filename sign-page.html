@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pin Agent Card — Agent #1529</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #f6f7f9; color: #1a1a1a; line-height: 1.5; }
+  .card { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 14px; padding: 22px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { margin: 8px 0; }
+  .muted { color: #555; font-size: 14px; }
+  .details { background: #f0f4f8; border-radius: 10px; padding: 12px 14px; font-size: 14px; margin: 14px 0; word-break: break-all; }
+  .details b { display: block; margin-top: 6px; }
+  .details b:first-child { margin-top: 0; }
+  button { display: block; width: 100%; padding: 14px; font-size: 17px; font-weight: 700; border: 0; border-radius: 10px; margin: 10px 0; cursor: pointer; }
+  #connectBtn { background: #1a73e8; color: #fff; }
+  #signBtn { background: #0b7a3e; color: #fff; }
+  button:disabled { background: #ccc; color: #666; cursor: default; }
+  #status { font-weight: 700; }
+  #status.ok { color: #0b7a3e; }
+  #status.bad { color: #b3261e; }
+  #log { background: #111; color: #d7ffd7; border-radius: 10px; padding: 12px; font-family: monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; min-height: 60px; margin-top: 14px; }
+  .warn { background: #fdecea; border: 1px solid #f5c6c2; color: #7a1f1a; border-radius: 10px; padding: 12px; font-size: 14px; margin: 12px 0; }
+  .done { background: #e6f4ea; border: 1px solid #a8d5b5; border-radius: 10px; padding: 12px; font-size: 15px; margin: 12px 0; word-break: break-all; }
+  code { font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Pin your agent card</h1>
+  <p class="muted">Agent <b>#1529</b> on Concordium testnet &mdash; one signature links your card to it.</p>
+  <p>This page asks your Concordium wallet to sign <b>one transaction</b>. It sends <b>0 CCD</b> and only sets the card link on your agent. Testnet only &mdash; no real money. Nothing happens until you approve it inside your wallet app.</p>
+
+  <div class="details">
+    <b>Contract</b> 12802, function CIS-8004.setAgentURI
+    <b>Agent ID</b> JyP9YaxLtenvRygAvGQj4
+    <b>Card link</b> https://raw.githubusercontent.com/Chidi112/all-chain-crypto-tracker/main/agent-card.json
+    <b>Card hash</b> c0fd25f8484e781eb3ae93f987d9f14d168ea67601603951a565353512f9694f
+    <b>Energy</b> 30000 &nbsp; <b>Amount</b> 0 CCD
+    <b>Owner account</b> 3jrcJeoWrE1jjTyNvc4b6oHCfQAVsxBB3h9mL4Qm8Sctm463Fu
+  </div>
+
+  <p id="status">Step 1: connect your wallet.</p>
+  <button id="connectBtn">1. Connect wallet</button>
+  <button id="signBtn" disabled>2. Sign &amp; send</button>
+  <div id="accountBox"></div>
+  <div id="doneBox"></div>
+  <div id="log">Ready. Open this page in Chrome on your phone.</div>
+  <p class="muted">If the wallet that connects is not your account above, stop &mdash; only the owner account can set the link. Your keys never leave your wallet app; this page never sees them.</p>
+</div>
+
+<script>
+(async function () {
+  var logEl0 = document.getElementById('log');
+  var libs;
+  try {
+    libs = await Promise.all([
+      import('https://esm.sh/@concordium/wallet-connectors@0.10.0?deps=@concordium/web-sdk@12.1.0'),
+      import('https://esm.sh/@concordium/web-sdk@12.1.0')
+    ]);
+  } catch (e) {
+    logEl0.textContent += '\nCould not load the wallet libraries. Check your internet and reload the page. (' + (e && e.message ? e.message : e) + ')';
+    return;
+  }
+  var WalletConnectConnector = libs[0].WalletConnectConnector;
+  var CONCORDIUM_WALLET_CONNECT_PROJECT_ID = libs[0].CONCORDIUM_WALLET_CONNECT_PROJECT_ID;
+  var TESTNET = libs[0].TESTNET;
+  var moduleSchemaFromBase64 = libs[0].moduleSchemaFromBase64;
+  var AccountTransactionType = libs[1].AccountTransactionType;
+  var CcdAmount = libs[1].CcdAmount;
+
+const OWNER = '3jrcJeoWrE1jjTyNvc4b6oHCfQAVsxBB3h9mL4Qm8Sctm463Fu';
+const CARD_URL = 'https://raw.githubusercontent.com/Chidi112/all-chain-crypto-tracker/main/agent-card.json';
+const SCHEMA_B64 = '//8DAQAAAAgAAABDSVMtODAwNAEAFAAEAAAABQAAAGFkbWluCw0AAABjaXM4X2NvbnRyYWN0DA4AAABjaXMxMF9jb250cmFjdAwMAAAAZ2VuZXNpc19oYXNoEyAAAAACFQAAABgAAABhZ2VudEJ5RXh0ZXJuYWxSZWZlcmVuY2UCFAACAAAAEAAAAGNvbnRyYWN0X2FkZHJlc3MMBAAAAGtpbmQVAgAAAAQAAABDaXM4AQEAAAAUAAMAAAAJAAAAbmFtZXNwYWNlFgIIAAAAa2V5X3R5cGUWAgoAAABwdWJsaWNfa2V5EAICBQAAAENpczEwAQEAAAAUAAMAAAAJAAAAbmFtZXNwYWNlFgIPAAAAaWRlbnRpZmllcl90eXBlFgIKAAAAaWRlbnRpZmllchACAhUCAAAABAAAAE5vbmUCBAAAAFNvbWUBAQAAABQACwAAAAgAAAB0b2tlbl9pZB0ADQAAAG93bmVyX2FjY291bnQLCQAAAGFnZW50X3VyaRUCAAAABAAAAE5vbmUCBAAAAFNvbWUBAQAAABYCDQAAAG1ldGFkYXRhX2hhc2gVAgAAAAQAAABOb25lAgQAAABTb21lAQEAAAATIAAAAAISAAAAZXh0ZXJuYWxfcmVmZXJlbmNlFQIAAAAEAAAATm9uZQIEAAAAU29tZQEBAAAAFAACAAAAEAAAAGNvbnRyYWN0X2FkZHJlc3MMBAAAAGtpbmQVAgAAAAQAAABDaXM4AQEAAAAUAAMAAAAJAAAAbmFtZXNwYWNlFgIIAAAAa2V5X3R5cGUWAgoAAABwdWJsaWNfa2V5EAICBQAAAENpczEwAQEAAAAUAAMAAAAJAAAAbmFtZXNwYWNlFgIPAAAAaWRlbnRpZmllcl90eXBlFgIKAAAAaWRlbnRpZmllchACAgwAAABhZ2VudF93YWxsZXQVAgAAAAQAAABOb25lAgQAAABTb21lAQEAAAALBgAAAHN0YXR1cxUCAAAABgAAAEFjdGl2ZQIHAAAAUmV2b2tlZAINAAAAcmVnaXN0ZXJlZF9hdA0KAAAAcmV2b2tlZF9hdBUCAAAABAAAAE5vbmUCBAAAAFNvbWUBAQAAAA0RAAAAcmV2b2NhdGlvbl9yZWFzb24VAgAAAAQAAABOb25lAgQAAABTb21lAQEAAAAWAhEAAABvbl9jaGFpbl9tZXRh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';
+const PARAMS = {"token_id":"f905000000000000","agent_uri":{"Some":[CARD_URL]},"metadata_hash":{"Some":[[192,253,37,248,72,78,120,30,179,174,147,249,135,217,241,77,22,142,166,118,1,96,57,81,165,101,53,53,18,249,105,79]]}};
+
+const statusEl = document.getElementById('status');
+const logEl = document.getElementById('log');
+const connectBtn = document.getElementById('connectBtn');
+const signBtn = document.getElementById('signBtn');
+const accountBox = document.getElementById('accountBox');
+const doneBox = document.getElementById('doneBox');
+
+function log(msg) { logEl.textContent += '\n' + msg; }
+function setStatus(msg, cls) { statusEl.textContent = msg; statusEl.className = cls || ''; }
+
+let connector = null;
+let connection = null;
+let account = null;
+
+const delegate = {
+  onConnected(conn, address) { setAccount(conn, address); },
+  onDisconnected() { setAccount(null, null); },
+  onAccountChanged(conn, address) { setAccount(conn, address); },
+  onChainChanged() {},
+};
+
+function setAccount(conn, address) {
+  connection = conn;
+  account = address || null;
+  if (!account) {
+    accountBox.innerHTML = '';
+    signBtn.disabled = true;
+    setStatus('Wallet disconnected. Tap "Connect wallet" again.');
+    return;
+  }
+  accountBox.innerHTML = '<p>Connected account: <code>' + account + '</code></p>';
+  if (account !== OWNER) {
+    accountBox.innerHTML += '<div class="warn">This is NOT the owner account. Only ' + OWNER + ' can set the link. Switch accounts in your wallet and reconnect.</div>';
+    signBtn.disabled = true;
+    setStatus('Wrong account connected.', 'bad');
+    return;
+  }
+  signBtn.disabled = false;
+  setStatus('Connected. Step 2: sign & send.', 'ok');
+  log('Connected as owner account.');
+}
+
+connectBtn.addEventListener('click', async () => {
+  connectBtn.disabled = true;
+  setStatus('Opening wallet connect...');
+  log('Creating WalletConnect connector (testnet)...');
+  try {
+    if (!connector) {
+      connector = await WalletConnectConnector.create(
+        { projectId: CONCORDIUM_WALLET_CONNECT_PROJECT_ID, metadata: { name: 'Agent Card Signer', description: 'Pin the All-Chain Crypto Tracker agent card to Concordium Agent #1529 (testnet).', url: location.href, icons: [] } },
+        delegate,
+        TESTNET
+      );
+    }
+    log('Choose your Concordium wallet in the popup, then approve the connection in the wallet app.');
+    const conn = await connector.connect();
+    if (!conn) { setStatus('Connection cancelled.', 'bad'); log('Connection cancelled or rejected.'); }
+  } catch (e) {
+    setStatus('Connection failed.', 'bad');
+    log('Error: ' + (e && e.message ? e.message : e));
+  } finally {
+    connectBtn.disabled = false;
+  }
+});
+
+signBtn.addEventListener('click', async () => {
+  if (!connection || !account) return;
+  signBtn.disabled = true;
+  setStatus('Waiting for your approval in the wallet app...');
+  log('Sending setAgentURI to the wallet for approval...');
+  try {
+    const schema = moduleSchemaFromBase64(SCHEMA_B64);
+    const txHash = await connection.signAndSendTransaction(
+      account,
+      AccountTransactionType.Update,
+      {
+        amount: CcdAmount.fromMicroCcd(0n),
+        address: { index: 12802n, subindex: 0n },
+        receiveName: 'CIS-8004.setAgentURI',
+        maxContractExecutionEnergy: 30000n,
+      },
+      { parameters: PARAMS, schema }
+    );
+    setStatus('Sent!', 'ok');
+    log('Transaction hash: ' + txHash);
+    doneBox.innerHTML = '<div class="done"><b>Done &mdash; transaction sent.</b><br>Hash: <code>' + txHash + '</code><br><a href="https://testnet.ccdscan.io/transaction/' + txHash + '" target="_blank" rel="noopener">View on CCDScan (testnet)</a><br>Tell Muse the hash so it can verify the badge.</div>';
+  } catch (e) {
+    setStatus('Not sent.', 'bad');
+    log('Error: ' + (e && e.message ? e.message : e));
+    signBtn.disabled = false;
+  }
+});
+
+log('Page loaded. Libraries ready.');
+})();
+</script>
+</body>
+</html>
