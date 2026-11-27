@@ -1,0 +1,17 @@
+# Render blueprint — deploys the bot as a background worker (free tier).
+# In Render: New → Background Worker → connect this repo, then set the
+# environment variables below in the dashboard. No credit card is needed
+# for the free instance plan (750 free hours/month covers one worker 24/7).
+services:
+  - type: worker
+    name: all-chain-crypto-tracker
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: BSCSCAN_API_KEY
+        sync: false
+      - key: POLL_SECONDS
+        value: 60

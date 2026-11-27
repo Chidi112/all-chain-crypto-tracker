@@ -107,10 +107,28 @@ requirements.txt
 - **Sign page:** [`sign-page.html`](sign-page.html) lets the owner pin
   the card link from their own wallet (WalletConnect, testnet).
 
+## Deploy (hosted, so the bot stays on 24/7)
+
+The bot is a long-running worker — it must run on a server, not a phone.
+Free option: **Render** (no card needed for the free plan).
+
+1. In Render: New → Background Worker → connect this repo
+   (`Chidi112/all-chain-crypto-tracker`).
+2. Render picks up `render.yaml` automatically (Python, installs
+   `requirements.txt`, runs `python bot.py`).
+3. Set these environment variables in the Render dashboard:
+   - `TELEGRAM_BOT_TOKEN` — a fresh token from [@BotFather](https://t.me/BotFather)
+     (`/mybots` → @AllChainTrackerBot → API Token). The old token was
+     revoked on 22 Nov 2026, so a new one is required — never commit it.
+   - `BSCSCAN_API_KEY` — free key from https://bscscan.com/myapikey
+     (needed for BNB Chain tracking; Stellar works without it).
+   - `POLL_SECONDS` — `60` (already the default).
+4. Deploy. The worker runs `bot.py` continuously; the SQLite database
+   (`tracker.db`) lives on the worker's disk.
+
 ## What is NOT built yet (next steps)
 
 - **Audit trail on-chain:** the local `audit_log` is the seed; later
   it is anchored/published so anyone can verify what the bot did.
 - **x402 payments** for APIs/data, and sponsored transactions.
-- More networks (Ethereum next), BEP-20 token transfers, and a
-  hosted deployment (free cloud host, not a phone).
+- More networks (Ethereum next) and BEP-20 token transfers.
