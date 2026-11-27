@@ -47,13 +47,15 @@ python bot.py
   the real (regenerated) token and supplies it at deploy time.
   Get/make a token from [@BotFather](https://t.me/BotFather) on
   Telegram (`/mybots` → your bot → API Token).
-- **BscScan API key:** BNB Chain tracking needs a free key.
-  1. Create a free account at https://bscscan.com
-  2. Go to https://bscscan.com/myapikey → "Add" → copy the key
-  3. Set `BSCSCAN_API_KEY` in your environment or `.env`
+- **BNB Chain tracking needs no API key.** It reads BSC directly
+  from free public nodes (LlamaRPC, with the official BSC seed node
+  as fallback) by scanning new blocks for transfers touching a
+  tracked wallet. No key, no signup, no cost.
   
-  Without the key, Stellar tracking still works, but BNB Chain
-  tracking reports clearly that a key is needed instead of crashing.
+  (Background: BscScan no longer issues free keys, and Etherscan API
+  V2's free plan does not cover BNB Chain — chain 56 is paid-only
+  from $49/mo. A free Etherscan key returns "Free API access is not
+  supported for this chain", so the bot does not use it.)
 
 ## Commands
 
@@ -75,8 +77,8 @@ python test_clients.py
 ```
 
 Verifies the Stellar client against the real Horizon API, the BSC
-client when `BSCSCAN_API_KEY` is set (skipped gracefully otherwise),
-network detection, and the SQLite storage. Needs no Telegram token.
+client against free public RPC nodes (no key), network detection,
+and the SQLite storage. Needs no Telegram token.
 
 ## Project layout
 
@@ -86,7 +88,7 @@ db.py               SQLite: wallets, seen transactions, audit log
 trackers/
   common.py         shared Tx type, network detection, address shortening
   stellar.py        Stellar via public Horizon API (no key)
-  bsc.py            BNB Chain via BscScan API (free key)
+  bsc.py            BNB Chain via free public RPC (no key)
 test_clients.py     live API checks + storage smoke test
 requirements.txt
 .env.example        placeholders only — never real secrets
@@ -110,21 +112,26 @@ requirements.txt
 ## Deploy (hosted, so the bot stays on 24/7)
 
 The bot is a long-running worker — it must run on a server, not a phone.
-Free option: **Render** (no card needed for the free plan).
+Free option: **Koyeb** (free instance, no card needed).
 
-1. In Render: New → Background Worker → connect this repo
-   (`Chidi112/all-chain-crypto-tracker`).
-2. Render picks up `render.yaml` automatically (Python, installs
-   `requirements.txt`, runs `python bot.py`).
-3. Set these environment variables in the Render dashboard:
+1. In Koyeb: Create a service → Worker → connect this repo
+   (`Chidi112/all-chain-crypto-tracker`), branch `main`.
+2. Build command `pip install -r requirements.txt`, run command
+   `python bot.py` (Python).
+3. Set these environment variables in the Koyeb dashboard:
    - `TELEGRAM_BOT_TOKEN` — a fresh token from [@BotFather](https://t.me/BotFather)
      (`/mybots` → @AllChainTrackerBot → API Token). The old token was
      revoked on 22 Nov 2026, so a new one is required — never commit it.
-   - `BSCSCAN_API_KEY` — free key from https://bscscan.com/myapikey
-     (needed for BNB Chain tracking; Stellar works without it).
    - `POLL_SECONDS` — `60` (already the default).
+   No API key is needed for BNB Chain tracking (free public RPC).
 4. Deploy. The worker runs `bot.py` continuously; the SQLite database
    (`tracker.db`) lives on the worker's disk.
+
+Note: Render was tried first (27 Nov 2026) but its free worker tier
+does not exist — the cheapest Background Worker is $7/month and
+creating a Blueprint service requires a credit card for identity
+verification, so Render is not used. `render.yaml` is kept only as a
+reference for a paid setup.
 
 ## What is NOT built yet (next steps)
 

@@ -123,12 +123,6 @@ async def track(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             await update.message.reply_text(f"Stellar check failed: {exc}")
             return
     warning = ""
-    if network == "bsc" and not os.environ.get("BSCSCAN_API_KEY"):
-        warning = (
-            "\n\n⚠️ BNB Chain alerts need a free BscScan API key "
-            "(BSCSCAN_API_KEY). The wallet is saved, but I can't check it "
-            "until the key is set — see the README."
-        )
     added = DB.add_wallet(update.effective_chat.id, address, network)
     if not added:
         await update.message.reply_text(
@@ -216,12 +210,49 @@ async def history(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             "Use /history <address> <start YYYY-MM-DD> <end YYYY-MM-DD>."
         )
         return
-    try:
-        txs = _fetch(network, address, HISTORY_FETCH)
-    except (stellar.StellarError, bsc.BscError) as exc:
-        await update.message.reply_text(f"Couldn't fetch transactions: {exc}")
-        return
+    wallet_row = None
+    if network == "bsc":
+        # BSC history = what the bot has stored since it started watching
+        # this wallet, topped up with a live scan of recent blocks.
+        txs: list[Tx] = []
+        seen_hashes: set[str] = set()
+        wallet_row = next(
+            (w for w in DB.list_wallets(update.effective_chat.id)
+             if w[2].lower() == address.lower()),
+            None,
+        )
+        if wallet_row is not None:
+            for row in DB.bsc_history(
+                wallet_row[0], start.isoformat(), end.isoformat(), HISTORY_FETCH
+            ):
+                tx_hash, frm, to, amount, asset, ts, url = row
+                txs.append(Tx("bsc", tx_hash, frm, to, amount, asset, ts, url))
+                seen_hashes.add(tx_hash)
+        try:
+            for tx in bsc.get_transactions(address, limit=HISTORY_FETCH):
+                if tx.tx_hash not in seen_hashes:
+                    txs.append(tx)
+                    seen_hashes.add(tx.tx_hash)
+        except bsc.BscError as exc:
+            if not txs:
+                await update.message.reply_text(f"Couldn't fetch transactions: {exc}")
+                return
+    else:
+        try:
+            txs = _fetch(network, address, HISTORY_FETCH)
+        except (stellar.StellarError, bsc.BscError) as exc:
+            await update.message.reply_text(f"Couldn't fetch transactions: {exc}")
+            return
     in_range = [t for t in txs if (d := _tx_date(t)) and start <= d <= end]
+    if network == "bsc" and wallet_row is None and not in_range:
+        await update.message.reply_text(
+            f"No {network} transactions for {shorten(address)} "
+            f"between {start} and {end}.\n"
+            "Note: this wallet is not tracked yet, so I could only scan "
+            "recent blocks. Use /track to watch it and I will build a "
+            "full history from then on."
+        )
+        return
     if not in_range:
         await update.message.reply_text(
             f"No {network} transactions for {shorten(address)} "
@@ -243,8 +274,67 @@ async def history(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 # --- background polling -------------------------------------------------
 
 async def poll_wallets(context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Every POLL_SECONDS: alert each chat about new transactions."""
-    for wallet_id, chat_id, address, network, _added in DB.list_wallets():
+    """Every POLL_SECONDS: alert each chat about new transactions.
+
+    Stellar wallets are checked one by one (Horizon API). BSC wallets
+    share one block scan per cycle: new blocks since the last scan are
+    read once from a free public node, and every matching transfer is
+    stored (so /history grows) and alerted.
+    """
+    wallets = DB.list_wallets()
+
+    # --- BSC: one shared block scan for every BSC wallet --------------
+    bsc_wallets = [w for w in wallets if w[3] == "bsc"]
+    if bsc_wallets:
+        try:
+            latest = bsc.latest_block()
+        except bsc.BscError as exc:
+            log.warning("BSC latest-block check failed: %s", exc)
+            latest = None
+        if latest is not None:
+            last = DB.get_meta("bsc_last_block")
+            from_block = int(last) + 1 if last else latest
+            # Bound the catch-up window after downtime (~1 hour of blocks).
+            from_block = max(from_block, latest - 1200 + 1)
+            if from_block <= latest:
+                try:
+                    found, head = bsc.scan_blocks(
+                        [w[2] for w in bsc_wallets], from_block, latest
+                    )
+                except bsc.BscError as exc:
+                    log.warning("BSC block scan failed: %s", exc)
+                    found, head = {}, from_block - 1
+                for wallet_id, chat_id, address, _network, _added in bsc_wallets:
+                    txs = found.get(address.lower(), [])
+                    if not txs:
+                        continue
+                    # First ever poll for this wallet: save silently so
+                    # the user is not spammed with old transactions.
+                    seeding = not DB.has_any_seen(wallet_id)
+                    for tx in txs:  # already oldest first
+                        DB.save_bsc_tx(wallet_id, tx)
+                        DB.mark_seen(wallet_id, tx.tx_hash)
+                        if seeding:
+                            continue
+                        text = f"🔔 New bsc transaction\n\n" + _format_tx(tx)
+                        try:
+                            await context.bot.send_message(chat_id=chat_id, text=text)
+                            DB.log_event(
+                                chat_id, "alert",
+                                f"bsc {tx.tx_hash} {tx.amount} {tx.asset}",
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            log.warning("Alert send failed for chat %s: %s", chat_id, exc)
+                # Advance the bookmark only to the head the scan actually
+                # covered — never backwards, never past an unscanned block.
+                last_int = int(last) if last else 0
+                if head > last_int:
+                    DB.set_meta("bsc_last_block", str(head))
+
+    # --- Stellar (and any other per-wallet network): one by one -------
+    for wallet_id, chat_id, address, network, _added in wallets:
+        if network == "bsc":
+            continue
         try:
             txs = _fetch(network, address, 10)
         except (stellar.StellarError, bsc.BscError) as exc:
